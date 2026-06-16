@@ -7,8 +7,12 @@ export type ViewId =
   | "persona"
   | "ai-chat"
   | "match"
+  | "slow-chat"
   | "mood"
-  | "knowledge";
+  | "knowledge"
+  | "privacy";
+
+export type SafetyLabel = "self_harm" | "violence" | "harassment" | "medical";
 
 export interface AiPersona {
   id: string;
@@ -52,6 +56,7 @@ export interface HumanChatRequest {
   targetPersonaName: string;
   status: "pending" | "accepted" | "skipped";
   createdAt: string;
+  messages: string[];
 }
 
 export interface MoodPost {
@@ -67,6 +72,9 @@ export interface MoodPost {
   likedByMe: boolean;
   echoedByMe: boolean;
   createdAt: string;
+  safetyLabels: SafetyLabel[];
+  reportedByMe: boolean;
+  reportCount: number;
 }
 
 export interface PrivateReplyRequest {

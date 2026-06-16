@@ -48,7 +48,12 @@ export function saveConversations(conversations: AiConversation[]) {
 }
 
 export function loadMoodPosts() {
-  return readJson<MoodPost[]>(keys.moodPosts, defaultMoodPosts);
+  return readJson<MoodPost[]>(keys.moodPosts, defaultMoodPosts).map((post) => ({
+    ...post,
+    safetyLabels: post.safetyLabels ?? [],
+    reportedByMe: post.reportedByMe ?? false,
+    reportCount: post.reportCount ?? 0,
+  }));
 }
 
 export function saveMoodPosts(posts: MoodPost[]) {
@@ -64,9 +69,17 @@ export function savePrivateRequests(requests: PrivateReplyRequest[]) {
 }
 
 export function loadHumanRequests() {
-  return readJson<HumanChatRequest[]>(keys.humanRequests, []);
+  return readJson<HumanChatRequest[]>(keys.humanRequests, []).map((request) => ({
+    ...request,
+    messages: request.messages ?? [],
+  }));
 }
 
 export function saveHumanRequests(requests: HumanChatRequest[]) {
   writeJson(keys.humanRequests, requests);
+}
+
+export function clearStoredData() {
+  if (typeof window === "undefined") return;
+  Object.values(keys).forEach((key) => window.localStorage.removeItem(key));
 }

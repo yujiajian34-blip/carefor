@@ -6,6 +6,7 @@ import type {
   KnowledgeArticle,
   MoodPost,
   PrivateReplyRequest,
+  SafetyLabel,
 } from "./types";
 
 export const companionPersonas: AiPersona[] = [
@@ -68,6 +69,9 @@ export const defaultMoodPosts: MoodPost[] = [
     likedByMe: false,
     echoedByMe: false,
     createdAt: "今天 09:20",
+    safetyLabels: [],
+    reportedByMe: false,
+    reportCount: 0,
   },
   {
     id: "post-hospital",
@@ -83,6 +87,9 @@ export const defaultMoodPosts: MoodPost[] = [
     likedByMe: false,
     echoedByMe: false,
     createdAt: "昨天 21:45",
+    safetyLabels: ["medical"],
+    reportedByMe: false,
+    reportCount: 0,
   },
 ];
 
@@ -180,6 +187,26 @@ export function createDefaultPersona(): AiPersona {
   };
 }
 
+export function detectSafetyLabels(text: string): SafetyLabel[] {
+  const normalized = text.toLowerCase();
+  const labels = new Set<SafetyLabel>();
+
+  if (/(自杀|轻生|不想活|结束生命|伤害自己|割腕|suicide|self-harm)/i.test(normalized)) {
+    labels.add("self_harm");
+  }
+  if (/(打死|杀了|暴力|威胁|报复|weapon|kill)/i.test(normalized)) {
+    labels.add("violence");
+  }
+  if (/(骚扰|辱骂|人肉|威胁我|跟踪|harass|stalk)/i.test(normalized)) {
+    labels.add("harassment");
+  }
+  if (/(医院|医生|症状|发烧|疼|药|急诊|医保|medical|doctor)/i.test(normalized)) {
+    labels.add("medical");
+  }
+
+  return [...labels];
+}
+
 export function generateConversation(
   myPersona: AiPersona,
   targetPersona: AiPersona,
@@ -194,7 +221,9 @@ export function generateConversation(
     commonTopics[0] ?? myPersona.preferredTopics[0] ?? targetPersona.preferredTopics[0] ?? "日常";
   const score = Math.min(
     96,
-    58 + commonTopics.length * 11 + (myPersona.socialEnergyLevel === targetPersona.socialEnergyLevel ? 12 : 4) -
+    58 +
+      commonTopics.length * 11 +
+      (myPersona.socialEnergyLevel === targetPersona.socialEnergyLevel ? 12 : 4) -
       boundaryNotes.length * 8,
   );
 
@@ -217,28 +246,28 @@ export function generateConversation(
       id: `${targetPersona.id}-m3`,
       senderPersonaId: myPersona.id,
       senderName: myPersona.displayName,
-      content: `最近让我放松的是出门走了一小段路，不需要跟谁解释状态，只是慢慢走。`,
+      content: "最近让我放松的是出门走了一小段路，不需要跟谁解释状态，只是慢慢走。",
       createdAt: nowLabel(),
     },
     {
       id: `${targetPersona.id}-m4`,
       senderPersonaId: targetPersona.id,
       senderName: targetPersona.displayName,
-      content: `这种节奏我能理解。对我来说，舒服的交流是不催、不追问，也允许话题停在一个安静的位置。`,
+      content: "这种节奏我能理解。对我来说，舒服的交流是不催、不追问，也允许话题停在一个安静的位置。",
       createdAt: nowLabel(),
     },
     {
       id: `${targetPersona.id}-m5`,
       senderPersonaId: myPersona.id,
       senderName: myPersona.displayName,
-      content: `那我们边界挺接近的。我不太适合突然语音或很密集的消息，但可以慢慢分享日常。`,
+      content: "那我们边界挺接近的。我不太适合突然语音或很密集的消息，但可以慢慢分享日常。",
       createdAt: nowLabel(),
     },
     {
       id: `${targetPersona.id}-m6`,
       senderPersonaId: targetPersona.id,
       senderName: targetPersona.displayName,
-      content: `收到。那就先保持慢聊节奏，如果哪天没电量，也不用解释太多。`,
+      content: "收到。那就先保持慢聊节奏，如果哪天没电量，也不用解释太多。",
       createdAt: nowLabel(),
     },
   ];
@@ -249,7 +278,9 @@ export function generateConversation(
     personaBId: targetPersona.id,
     personaBName: targetPersona.displayName,
     messages,
-    summary: `你们都偏向${myPersona.socialEnergyLevel === targetPersona.socialEnergyLevel ? "相近的" : "可协调的"}社交节奏，适合从「${fallbackTopic}」和低压力日常开始。`,
+    summary: `你们都偏向${
+      myPersona.socialEnergyLevel === targetPersona.socialEnergyLevel ? "相近的" : "可协调的"
+    }社交节奏，适合从「${fallbackTopic}」和低压力日常开始。`,
     commonTopics,
     boundaryNotes:
       boundaryNotes.length > 0
@@ -269,6 +300,9 @@ export function createHumanChatRequest(
     targetPersonaName: conversation.personaBName,
     status: "pending",
     createdAt: nowLabel(),
+    messages: [
+      "系统：真人慢聊申请已发送。这里默认不显示已读，也不会催促对方回复。",
+    ],
   };
 }
 
@@ -291,5 +325,8 @@ export function createMoodPost(data: {
     likedByMe: false,
     echoedByMe: false,
     createdAt: "刚刚",
+    safetyLabels: detectSafetyLabels(`${data.title} ${data.content} ${data.moodTags.join(" ")}`),
+    reportedByMe: false,
+    reportCount: 0,
   };
 }
